@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Abone Yönetim Sistemi</title>
+    <style>
+        body { font-family: Arial, sans-serif; background-color: #f4f4f4; padding: 20px; }
+        .container { background: white; padding: 20px; border-radius: 8px; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        input { padding: 8px; margin-bottom: 10px; border: 1px solid #ccc; border-radius: 4px; }
+        .btn-add { background-color: #28a745; color: white; border: none; padding: 10px 15px; cursor: pointer; border-radius: 4px; }
+        .btn-delete { background-color: #dc3545; color: white; border: none; padding: 5px 10px; cursor: pointer; border-radius: 4px; }
+    </style>
+</head>
+<body>
+
+<div id="loginArea" style="margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 8px; background-color: #f9f9f9;">
+    <h3>🔐 Sistem Girişi</h3>
+    <div id="authInputs">
+        <input type="text" id="username" placeholder="Kullanıcı Adı (busra)">
+        <input type="password" id="password" placeholder="Şifre (itu123)">
+        <button onclick="login()" style="padding: 8px 15px; background-color: #4CAF50; color: white; border: none; border-radius: 4px; cursor: pointer;">Giriş Yap</button>
+    </div>
+    
+    <div id="userInfo" style="display: none;">
+        <span id="welcomeMsg" style="font-weight: bold; color: #2e7d32;"></span>
+        <button onclick="logout()" style="padding: 5px 10px; margin-left: 10px; background-color: #f44336; color: white; border: none; border-radius: 4px; cursor: pointer;">Güvenli Çıkış</button>
+    </div>
+    <p id="loginStatus" style="margin-top: 10px; font-size: 14px; color: #666;"></p>
+</div>
+
+<div class="container">
+    <h2>Abone Yönetim Sistemi</h2>
+    <hr>
+    
+    <div class="form-group">
+        <input type="text" id="ad" placeholder="Ad Soyad">
+        <input type="email" id="email" placeholder="E-posta">
+        <input type="text" id="paket" placeholder="Paket Adı">
+        <button class="btn-add" onclick="aboneEkle()">Abone Ekle</button>
+    </div>
+
+    <table id="aboneTablosu">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Ad Soyad</th>
+                <th>E-posta</th>
+                <th>Paket</th>
+                <th>İşlemler</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+</div>
+
+<script>
+    const API_URL = 'http://localhost:8080/api';
+
+    window.onload = () => {
+        const token = localStorage.getItem("jwt_token");
+        if (token) {
+            document.getElementById("authInputs").style.display = "none";
+            document.getElementById("userInfo").style.display = "block";
+            document.getElementById("welcomeMsg").innerText = "Oturum Açık";
+            listele();
+        }
+    };
+
+    function login() {
+        const authData = {
+            username: document.getElementById("username").value,
+            password: document.getElementById("password").value
+        };
+
+        fetch(`${API_URL}/auth/login`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(authData)
+        })
+        .then(res => res.text())
+        .then(token => {
+            if (token && !token.includes("error")) {
+                localStorage.setItem("jwt_token", token);
+                document.getElementById("authInputs").style.display = "none";
+                document.getElementById("userInfo").style.display = "block";
+                document.getElementById("welcomeMsg").innerText = "Hoş geldin!";
+                listele();
+            } else {
+                alert("Giriş Başarısız!");
+            }
+        });
+    }
+
+    function logout() {
+        localStorage.removeItem("jwt_token");
+        location.reload(); // Sayfayı yenileyerek her şeyi sıfırla
+    }
+
+    function listele() {
+        const token = localStorage.getItem("jwt_token");
+        fetch(`${API_URL}/aboneler`, {
+            headers: { 'Authorization': 'Bearer ' + token }
+        })
+        .then(res => res.json())
+        .then(response => {
+            const aboneler = response.data;
+            const tbody = document.querySelector("#aboneTablosu tbody");
+            tbody.innerHTML = ""; 
+            if (aboneler) {
+                aboneler.forEach(abone => {
+                    tbody.innerHTML += `<tr>
+                        <td>${abone.id}</td>
+                        <td>${abone.ad}</td>
+                        <td>${abone.email}</td>
+                        <td>${abone.paket}</td>
+                        <td><button class="btn-delete" onclick="sil(${abone.id})">Sil</button></td>
+                    </tr>`;
+                });
+            }
+        });
+    }
+
+    function aboneEkle() {
+        const token = localStorage.getItem("jwt_token");
+        const aboneData = {
+            ad: document.getElementById("ad").value,
+            email: document.getElementById("email").value,
+            paket: document.getElementById("paket").value
+        };
+
+        fetch(`${API_URL}/abone-ekle`, {
+            method: 'POST',
+            headers: { 
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer ' + token 
+            },
+            body: JSON.stringify(aboneData)
+        }).then(res => {
+            if (res.ok) {
+                listele();
+                document.getElementById("ad").value = "";
+                document.getElementById("email").value = "";
+                document.getElementById("paket").value = "";
+            } else {
+                alert("Ekleme hatası! Yetkiniz olmayabilir.");
+            }
+        });
+    }
+
+    function sil(id) {
+        const token = localStorage.getItem("jwt_token");
+        if (confirm("Silmek istediğinize emin misiniz?")) {
+            fetch(`${API_URL}/abone-sil/${id}`, { 
+                method: 'DELETE',
+                headers: { 'Authorization': 'Bearer ' + token }
+            })
+            .then(res => {
+                if (res.status === 403) alert("Yetki Hatası!");
+                else listele();
+            });
+        }
+    }
+</script>
+</body>
+</html>
